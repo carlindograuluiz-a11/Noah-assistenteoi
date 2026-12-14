@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Noah, assistente de voz</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon192.png">
+<meta name="claude:search" content="Assistente de voz para celular, parecido com uma Alexa, chamado Noah. Tem um rosto com expressões, fica na horizontal e pode ser travado; você toca nele e fala ou digita; ele responde, pesquisa na web, cria timers, abre sites e dorme após 30 segundos parado.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#07162e;--ink:#eaf3ff;--mute:#7ea2d6;--a:#1e7bff;--b:#37c6ff;--off:#1d4f99;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;background:var(--bg);overscroll-behavior:none}
+body{overflow:hidden;user-select:none;color:var(--ink);font:16px/1.4 'Bricolage Grotesque',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#app{position:fixed;top:0;left:0;width:100%;height:100%;transform-origin:0 0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);justify-items:center;text-align:center;background:var(--bg);padding:0 24px}
+header{align-self:center;display:flex;flex-direction:column;line-height:1.15}
+#h{font-size:15vmin;color:var(--ink)}
+#d{font-size:5vmin;color:var(--a)}
+#hint,#you,#sleep *,#ans[hidden]{display:none!important}
+#orb{display:flex;flex-direction:column;align-items:center;gap:6vmin;background:none;border:0;padding:4vmin;color:inherit;cursor:pointer}
+.eyes{display:flex;gap:22vmin;transition:transform .35s}
+.eyes i{width:17vmin;height:25vmin;border-radius:50%;background:var(--a);box-shadow:0 0 6vmin var(--a);transition:all .25s}
+.mouth{width:24vmin;height:8vmin;border-bottom:2vmin solid var(--a);border-radius:0 0 50% 50%;transition:all .2s}
+.blink .eyes i{height:2vmin}
+[data-s=ouvindo] .eyes i{width:20vmin;height:28vmin}
+[data-s=ouvindo] .mouth{width:10vmin}
+[data-s=pensando] .eyes{animation:look 1.4s infinite alternate}
+[data-s=pensando] .mouth{width:12vmin;height:0}
+[data-s=falando] .mouth{width:16vmin;background:var(--b);border:0;border-radius:50%;animation:talk .28s infinite alternate}
+[data-m=feliz] .eyes i{height:11vmin;background:none;box-shadow:none;border-top:4vmin solid var(--a);border-radius:50% 50% 0 0}
+[data-m=triste] .eyes i{height:16vmin;border-radius:80% 20% 50% 50%}
+[data-m=triste] .eyes i+i{border-radius:20% 80% 50% 50%}
+[data-m=triste] .mouth{border-bottom:0;border-top:2vmin solid var(--a);border-radius:50% 50% 0 0}
+[data-m=surpreso] .eyes i{width:21vmin;height:21vmin}
+[data-m=bravo] .eyes i{height:14vmin;background:var(--b);border-radius:0 50% 50% 50%;transform:rotate(18deg)}
+[data-m=bravo] .eyes i+i{border-radius:50% 0 50% 50%;transform:rotate(-18deg)}
+[data-s=dormindo] .eyes i{height:1.5vmin;background:var(--off);box-shadow:none;border:0}
+[data-s=dormindo] .mouth{width:7vmin;height:7vmin;border:1vmin solid var(--off);border-radius:50%;background:none}
+[data-s=dormindo] main{visibility:hidden}
+[data-s=dormindo] header :is(#h,#d){color:var(--off)}
+@keyframes look{from{transform:translate(-6vmin,-4vmin)}to{transform:translate(6vmin,-4vmin)}}
+@keyframes talk{from{height:3vmin}to{height:13vmin}}
+@media (prefers-reduced-motion:reduce){.eyes{animation:none!important}}
+main{width:100%;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0 10px}
+main p{margin:0;max-width:52ch}
+#hint,#you{color:var(--mute);font-size:14px}
+#ans{font-size:18px}
+#links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#links a{background:var(--card);color:var(--ink);border:1px solid var(--a);border-radius:99px;padding:8px 16px;text-decoration:none;max-width:40ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{position:fixed;z-index:30;left:0;right:0;top:env(safe-area-inset-top,0px);display:flex;justify-content:center;padding:10px 24px;background:var(--bg)}
+.bar[hidden],#sleep[hidden]{display:none}
+input{flex:1;min-width:0;max-width:520px;text-align:center;border:1px solid var(--a);border-radius:99px;background:var(--card);color:var(--ink);padding:14px 18px;font:inherit;user-select:text}
+#sleep{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:16px;color:var(--off)}
+#clock{font-size:32px;font-weight:400}
+</style>
+</head>
+<body>
+<div id="app">
+<header><b id="h"></b><span id="d"></span><span id="st" hidden></span></header>
+<button id="orb" aria-label="Falar com o Noah"><span class="eyes"><i></i><i></i></span><span class="mouth"></span></button>
+<main>
+  <p id="hint">Toque no rosto e diga “modo escrever” ou “travar”</p>
+  <p id="you"></p>
+  <p id="ans" aria-live="polite" hidden>E aí! Sou o Noah.</p>
+  <div id="links"></div>
+</main>
+<div id="sleep" hidden><b id="clock"></b><span>zzz… toque pra acordar</span></div>
+</div>
+<div class="bar" hidden><input id="q" placeholder="Escreva aqui" aria-label="Mensagem" enterkeyhint="send"></div>
+<script>
+const $=id=>document.getElementById(id), LIMIT=30, tts=window.speechSynthesis;
+let left=LIMIT, state='parado', sample=null, dict=null, canWeb=false, heard='', silence, actx, ctrl, seq=0;
+const hist=[];
+const hora=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const show=t=>{$('ans').textContent=t;$('ans').hidden=false};
+function paint(){$('st').textContent=state==='parado'?'dorme em '+left+'s':state}
+function setState(s){if(s==='ouvindo'||s==='pensando'||s==='dormindo')mood('');state=s;document.body.dataset.s=s;left=LIMIT;paint()}
+
+function sleep(){stopMic();tts?.cancel();ctrl?.abort();$('clock').textContent=hora();setState('dormindo');$('sleep').hidden=false}
+function wake(){$('sleep').hidden=true;setState('parado')}
+setInterval(()=>{
+  $('clock').textContent=hora();
+  if(state!=='parado'&&state!=='ouvindo')return;
+  if(--left<=0)sleep(); else paint();
+},1000);
+['pointerdown','keydown','input'].forEach(e=>addEventListener(e,()=>{left=LIMIT}));
+addEventListener('pointerdown',()=>{try{actx??=new AudioContext();actx.resume()}catch{}});
+$('sleep').onclick=wake;
+
+let mt;
+function mood(m){clearTimeout(mt);document.body.dataset.m=m;if(m)mt=setTimeout(()=>mood(''),8000)}
+function speak(text,m='feliz'){
+  mood(m);
+  show(text);$('ans').hidden=!!tts;
+  const id=++seq, done=()=>{if(id===seq&&state==='falando')setState('parado')};
+  if(!tts){setState('falando');return setTimeout(done,text.length*60)}
+  tts.cancel();setState('falando');
+  const fala=text.replace(/\p{Extended_Pictographic}/gu,''), parts=fala.match(/[^.!?]+[.!?]*/g)||[fala];
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);u.lang='pt-BR';if(voz)u.voice=voz;u.rate=1.03;u.pitch=1.05;if(i===parts.length-1)u.onend=u.onerror=done;tts.speak(u)});
+  setTimeout(done,4000+text.length*90);
+}
+function beep(){
+  if(!actx)return;
+  for(let i=0;i<3;i++){const o=actx.createOscillator(),t=actx.currentTime+i*.35;o.connect(actx.destination);o.frequency.value=880;o.start(t);o.stop(t+.2)}
+}
+function link(label,url){
+  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent=label;$('links').append(a);
+}
+
+const NUM={um:1,uma:1,dois:2,duas:2,'três':3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,quinze:15,vinte:20,trinta:30};
+const SITES={youtube:'https://www.youtube.com',whatsapp:'https://api.whatsapp.com/send',google:'https://www.google.com',spotify:'https://open.spotify.com',instagram:'https://www.instagram.com',maps:'https://maps.google.com'};
+function local(t){
+  const s=t.toLowerCase().replace(/^((ei|oi) )?noah[, ]*/,'');let m;
+  if(/destrav|desbloque/.test(s)){lock(false);speak('Destravado!')}
+  else if(/^(pode |modo )?(trav|bloque)/.test(s)){lock(true);speak('Travado! Pra liberar, fala destravar.')}
+  else if(/escrever|teclado|digitar/.test(s)&&/modo|quero|abr|mostr|^(escrever|teclado|digitar)/.test(s))typing(true);
+  else if(/^(pode )?(dormir|dorme|desligar|desliga|tchau)\b/.test(s))sleep();
+  else if(/que horas|horas são/.test(s))speak('Agora são '+hora()+'.');
+  else if(/que dia é/.test(s))speak('Hoje é '+new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+'.');
+  else if(m=s.match(/(?:timer|alarme|temporizador|me avisa|me lembra)\D*?(\d+|um|uma|dois|duas|três|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta)\s*(segundo|minuto|hora)/)){
+    const n=+m[1]||NUM[m[1]], nome=n+' '+m[2]+(n>1?'s':'');
+    setTimeout(()=>{stopMic();wake();beep();speak('Ei! O timer de '+nome+' acabou.')},n*{segundo:1,minuto:60,hora:3600}[m[2]]*1000);
+    speak('Fechou, timer de '+nome+' rodando.');
+  }
+  else if((m=s.match(/^(?:abre|abrir|abra) (?:o |a )?(\w+)/))&&SITES[m[1]]){link('Abrir '+m[1],SITES[m[1]]);speak('Toca no botão pra abrir.')}
+  else if(m=s.match(/^(?:toca|tocar|toque) (.+)/)){link('Ouvir no YouTube','https://www.youtube.com/results?search_query='+encodeURIComponent(m[1]));speak('Achei, toca no botão aí embaixo.')}
+  else return false;
+  return true;
+}
+
+async function ask(t){
+  t=t.trim();if(!t)return;
+  ctrl?.abort();wake();$('you').textContent=t;$('links').replaceChildren();
+  if(local(t))return;
+  if(!sample){link('Pesquisar no Google','https://www.google.com/search?q='+encodeURIComponent(t));return speak('Aqui eu não tenho IA, mas toca no botão pra pesquisar.')}
+  const c=ctrl=new AbortController();
+  const web=canWeb&&/pesquis|procur|busca|hoje|agora|atual|notícia|preço|cotação|dólar|clima|previsão|jogo|placar|resultado|último|lançamento|quem é|202\d/i.test(t);
+  setState('pensando');$('ans').hidden=true;
+  try{
+    const r=await sample('Você é Noah, um assistente de voz no celular. Responda em português do Brasil, informal e simpático, em até 3 frases curtas, sem markdown e sem links, porque a resposta será falada: escreva como uma pessoa conversando, com pontuação natural e sem emojis. Você não controla o celular nem cria lembretes, então nunca finja que fez. Comece a resposta com uma emoção entre colchetes: [feliz], [triste], [surpreso], [bravo] ou [neutro]. Agora: '+new Date().toLocaleString('pt-BR')+'.\nConversa até aqui:\n'+hist.slice(-6).join('\n')+'\nUsuário: '+t,
+      {signal:c.signal,cache:false,...(web&&{webSearch:true})});
+    if(c.signal.aborted)return;
+    const m=r.text.match(/^\s*\[(\w+)\]\s*/), txt=m?r.text.slice(m[0].length):r.text;
+    hist.push('Usuário: '+t,'Noah: '+txt);
+    (r.sources||[]).slice(0,3).forEach(x=>/^https?:\/\//.test(x.url)&&link(x.title||x.url,x.url));
+    speak(txt,m?.[1].toLowerCase());
+  }catch(e){
+    if(c.signal.aborted)return;
+    setState('parado');mood('triste');
+    show(e.code==='rate_limited'?'Muita pergunta seguida. Espere um pouco e tente de novo.':e.code==='not_granted'?'A IA precisa da sua permissão. Recarregue a página e aceite.':'Não consegui responder. Tente de novo.');
+  }
+}
+
+function stopMic(){clearTimeout(silence);if(state==='ouvindo'){setState('parado');dict.stop()}heard=''}
+async function finish(){
+  clearTimeout(silence);if(state!=='ouvindo')return;
+  setState('parado');await dict.stop();
+  const t=heard;heard='';ask(t);
+}
+const wait=()=>{left=LIMIT;clearTimeout(silence);silence=setTimeout(finish,1800)};
+function typing(on){document.querySelector('.bar').hidden=!on;on?$('q').focus():$('q').blur()}
+function keyboard(){show('Sem microfone aqui. Abra por um site https no Chrome e permita o microfone.')}
+$('orb').onclick=()=>{
+  if(!window.claude&&!chave()){const k=prompt('Cole sua chave do Gemini (pegue em aistudio.google.com):');if(k)localStorage.setItem('k',k.trim());return}
+  if(state==='ouvindo')return finish();
+  if(!document.querySelector('.bar').hidden)return typing(false);
+  ctrl?.abort();tts?.cancel();
+  if(!dict)return setState('parado'),keyboard();
+  heard='';setState('ouvindo');
+  dict.start().catch(e=>{setState('parado');if(e?.code==='not_granted')dict=null;keyboard()});
+};
+function send(){const v=$('q').value;$('q').value='';if(v.trim()){stopMic();tts?.cancel();typing(false);ask(v)}}
+$('q').onkeydown=e=>{if(e.key==='Enter')send()};
+
+const goFull=()=>document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});
+addEventListener('click',()=>{if((locked||used)&&!document.fullscreenElement)goFull()});
+let locked=false, used=false, hold, wl;
+function lock(on){
+  locked=on;
+  if(on){
+    history.pushState(null,'');
+    goFull();
+    navigator.wakeLock?.request('screen').then(x=>wl=x).catch(()=>{});
+  }else{wl?.release();if(document.fullscreenElement)document.exitFullscreen()}
+}
+$('orb').addEventListener('pointerdown',()=>{if(locked)hold=setTimeout(()=>{lock(false);show('Destravado!')},3000)});
+['pointerup','pointerleave','pointercancel'].forEach(e=>$('orb').addEventListener(e,()=>clearTimeout(hold)));
+addEventListener('popstate',()=>{if(locked)history.pushState(null,'')});
+addEventListener('contextmenu',e=>e.preventDefault());
+function fit(){
+  if(document.activeElement===$('q'))return;
+  const w=innerWidth,h=innerHeight,r=h>w;
+  Object.assign($('app').style,{width:r?h+'px':'100%',height:r?w+'px':'100%',transform:r?'translateX('+w+'px) rotate(90deg)':'none'});
+}
+addEventListener('resize',fit);fit();
+(function blink(){setTimeout(()=>{document.body.classList.add('blink');setTimeout(()=>{document.body.classList.remove('blink');blink()},140)},1500+Math.random()*3500)})();
+setInterval(()=>{document.querySelector('.eyes').style.transform=state==='parado'?'translateX('+(Math.floor(Math.random()*3)-1)*5+'vmin)':''},2500);
+function nativo(){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return null;
+  let rec,P,F,S,fim;
+  return{onPartial:f=>P=f,onFinal:f=>F=f,onState:f=>S=f,
+    start:()=>new Promise((ok,no)=>{
+      rec=new R();rec.lang='pt-BR';rec.interimResults=true;
+      fim=new Promise(r=>rec.onend=()=>{r();S({state:'idle'})});
+      rec.onstart=()=>ok();
+      rec.onerror=e=>no({code:e.error==='not-allowed'?'not_granted':e.error});
+      rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];(x.isFinal?F:P)({text:x[0].transcript})}};
+      rec.start();
+    }),
+    stop:()=>{rec?.stop();return fim}};
+}
+let noSearch=false;
+function chave(){try{return localStorage.getItem('k')}catch{return null}}
+async function gemini(text,{signal,webSearch}={}){
+  const busca=webSearch&&!noSearch, q=text.split('\nUsuário: ').pop();
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',signal,
+    headers:{'Content-Type':'application/json','x-goog-api-key':chave()},
+    body:JSON.stringify({contents:[{parts:[{text:busca?text:text+'\n(Você está sem acesso à web: não invente notícias, preços, clima ou placares.)'}]}],...(busca&&{tools:[{google_search:{}}]})})});
+  if(!r.ok){
+    if(busca){noSearch=true;return gemini(text,{signal,webSearch})}
+    if(/api.?key/i.test(await r.text()))localStorage.removeItem('k');
+    throw{code:r.status===429?'rate_limited':'erro'};
+  }
+  const c=(await r.json()).candidates?.[0], resp=c?.content?.parts?.map(p=>p.text||'').join('');
+  if(!resp)throw{code:'erro'};
+  let sources=(c.groundingMetadata?.groundingChunks||[]).map(x=>({url:x.web?.uri,title:x.web?.title}));
+  if(webSearch&&!busca)sources=[{url:'https://www.google.com/search?q='+encodeURIComponent(q),title:'Pesquisar no Google'}];
+  return{text:resp,sources};
+}
+gemini.limits=async()=>({webSearch:true});
+const ligada=()=>navigator.wakeLock?.request('screen').catch(()=>{});
+ligada();document.addEventListener('visibilitychange',()=>{if(!document.hidden)ligada()});
+let voz;
+function pickVoice(){const v=tts.getVoices().filter(x=>/^pt[-_]BR/i.test(x.lang));voz=v.find(x=>/natural|neural|online|wavenet/i.test(x.name))||v.find(x=>/google/i.test(x.name))||v[0]}
+if(tts){pickVoice();tts.onvoiceschanged=pickVoice}
+function relogio(){$('h').textContent=hora();$('d').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}
+relogio();setInterval(relogio,1000);
+setState('parado');
+(async()=>{
+  sample=window.claude?await window.claude.use('sample'):gemini;
+  try{canWeb=!!(await sample?.limits())?.webSearch}catch{}
+})();
+(async()=>{
+  dict=window.claude?await window.claude.use('dictation'):nativo();
+  if(!dict)return $('hint').textContent='Sem microfone aqui. Abra por um site https no Chrome.';
+  dict.onPartial(({text})=>{if(state!=='ouvindo')return;used=true;$('you').textContent=heard+' '+text;wait()});
+  dict.onFinal(({text})=>{heard+=' '+text;$('you').textContent=heard;if(state==='ouvindo')wait()});
+  dict.onState(({state:s})=>{if(s==='idle')finish()});
+})();
+</script>
+</body>
+</html>

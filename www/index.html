@@ -71,8 +71,19 @@ input{flex:1;min-width:0;max-width:520px;text-align:center;border:1px solid var(
 <div class="bar" hidden><input id="q" placeholder="Escreva aqui" aria-label="Mensagem" enterkeyhint="send"></div>
 <script>
 const $=id=>document.getElementById(id), LIMIT=30, tts=window.speechSynthesis;
-let left=LIMIT, state='parado', sample=null, dict=null, canWeb=false, heard='', silence, actx, ctrl, seq=0;
-const hist=[];
+let left=LIMIT, state='parado', sample=null, dict=null, canWeb=false, heard='', silence, actx, ctrl, seq=0;const MEM_KEY = 'noah_memory_v1';
+let hist = [];
+
+try {
+  const saved = JSON.parse(localStorage.getItem(MEM_KEY) || '[]');
+  if (Array.isArray(saved)) hist = saved.slice(-40);
+} catch {}
+
+function saveMemory() {
+  try {
+    localStorage.setItem(MEM_KEY, JSON.stringify(hist.slice(-40)));
+  } catch {}
+}
 const hora=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const show=t=>{$('ans').textContent=t;$('ans').hidden=false};
 function paint(){$('st').textContent=state==='parado'?'dorme em '+left+'s':state}
